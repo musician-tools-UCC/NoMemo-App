@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { Bluetooth } from 'lucide-react'
-import { SONGS, totalMeasures, type Song } from '@/lib/songs'
+import { SHOWS, totalMeasures, type ShowId, type Song } from '@/lib/songs'
 import { useMetronome } from '@/lib/use-metronome'
 import { AudioOverlay } from './audio-overlay'
 import { BeatIndicator } from './beat-indicator'
@@ -14,8 +14,22 @@ import { SeekBar } from './seek-bar'
 import { cn } from '@/lib/utils'
 
 export function Teleprompter() {
-  const [song, setSong] = useState<Song>(SONGS[0])
+  // Show elegido al abrir la app (define qué canciones aparecen en el setlist).
+  const [showId, setShowId] = useState<ShowId>(SHOWS[0].id)
+  const show = SHOWS.find((s) => s.id === showId) ?? SHOWS[0]
+  const songs = show.songs
+
+  const [song, setSong] = useState<Song>(SHOWS[0].songs[0])
   const m = useMetronome(song)
+
+  // Se llama al elegir el show en la pantalla de inicio: deja lista la lista
+  // de canciones y activa el audio (el toque del usuario es lo que lo habilita en iOS).
+  const handleEnable = (id: ShowId) => {
+    const chosen = SHOWS.find((s) => s.id === id) ?? SHOWS[0]
+    setShowId(chosen.id)
+    setSong(chosen.songs[0])
+    void m.enableAudio()
+  }
 
   const activeSection = song.sections[m.sectionIndex]
   const nextSection = song.sections[m.sectionIndex + 1] ?? null
@@ -33,11 +47,11 @@ export function Teleprompter() {
 
   const goToOffset = useCallback(
     (offset: number) => {
-      const currentIndex = SONGS.findIndex((s) => s.id === song.id)
-      const nextIndex = (currentIndex + offset + SONGS.length) % SONGS.length
-      setSong(SONGS[nextIndex])
+      const currentIndex = songs.findIndex((s) => s.id === song.id)
+      const nextIndex = (currentIndex + offset + songs.length) % songs.length
+      setSong(songs[nextIndex])
     },
-    [song],
+    [song, songs],
   )
 
   const goPrev = useCallback(() => goToOffset(-1), [goToOffset])
@@ -47,7 +61,7 @@ export function Teleprompter() {
     <main className="min-h-dvh w-full overflow-x-hidden bg-slate-950 text-white">
       {!m.ready && (
         <AudioOverlay
-          onEnable={m.enableAudio}
+          onEnable={handleEnable}
           bluetoothMode={m.bluetoothMode}
           latencyMs={m.latencyMs}
           onChangeBluetoothMode={m.setBluetoothMode}
@@ -65,7 +79,7 @@ export function Teleprompter() {
       >
         {/* Setlist como menú desplegable + prev/next */}
         <Setlist
-          songs={SONGS}
+          songs={songs}
           activeSongId={song.id}
           onSelect={setSong}
           onPrev={goPrev}
@@ -174,50 +188,32 @@ export function Teleprompter() {
               </div>
             )}
           </div>
-{/* Ruido de fondo para estabilizar el volumen en el mixer */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => m.setNoiseEnabled(!m.noiseEnabled)}
-                className={cn(
-                  'flex items-center gap-2 text-sm font-semibold transition-colors',
-                  m.noiseEnabled ? 'text-emerald-300' : 'text-slate-400',
-                )}
-              >
-                <span>
-                  Ruido de fondo
-                  <span className="ml-2 font-mono text-xs font-normal text-slate-500">
-                    {m.noiseDb} dB
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    'flex h-6 w-11 items-center rounded-full px-0.5 transition-colors',
-                    m.noiseEnabled ? 'justify-end bg-emerald-400' : 'justify-start bg-slate-700',
-                  )}
-                >
-                  <span className="h-5 w-5 rounded-full bg-slate-950" />
-                </span>
-              </button>
 
-              {/* Botón secundario para reproducir el ruido solo de forma independiente */}
-              <button
-                type="button"
-                onClick={m.toggleNoise}
-                disabled={!m.noiseEnabled}
+          {/* Ruido de fondo para estabilizar el volumen en el mixer */}
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+            <button
+              type="button"
+              onClick={() => m.setNoiseEnabled(!m.noiseEnabled)}
+              className={cn(
+                'flex items-center justify-between gap-2 text-sm font-semibold transition-colors',
+                m.noiseEnabled ? 'text-emerald-300' : 'text-slate-400',
+              )}
+            >
+              <span>
+                Ruido de fondo
+                <span className="ml-2 font-mono text-xs font-normal text-slate-500">
+                  {m.noiseDb} dB
+                </span>
+              </span>
+              <span
                 className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm',
-                  !m.noiseEnabled
-                    ? 'opacity-40 cursor-not-allowed bg-slate-800 text-slate-500'
-                    : m.isNoisePlaying
-                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  'flex h-6 w-11 items-center rounded-full px-0.5 transition-colors',
+                  m.noiseEnabled ? 'justify-end bg-emerald-400' : 'justify-start bg-slate-700',
                 )}
               >
-                {m.isNoisePlaying ? '⏸ Pausar Ruido' : '▶ Play Ruido Solo'}
-              </button>
-            </div>
+                <span className="h-5 w-5 rounded-full bg-slate-950" />
+              </span>
+            </button>
           </div>
 
           <SeekBar

@@ -4,7 +4,7 @@ export const song: Song = {
   id: 'mujer-estrella',
   title: 'Mujer Estrella',
   artist: 'Un Cuento Chino',
-  bpm: 85,
+  bpm: 90,
   timeSignature: 4,
   sections: [
     {
